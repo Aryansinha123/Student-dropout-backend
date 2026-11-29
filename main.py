@@ -289,15 +289,18 @@ def predict(student: StudentInput):
             )
 
     final_input = {}
-
     for col in feature_columns:
-        if col in input_data:
-            final_input[col] = input_data[col]
+        val = input_data.get(col)
+        # Check for None, NaN, or empty string to ensure no missing values reach the model
+        if val is not None and val != "" and not (isinstance(val, float) and np.isnan(val)):
+            final_input[col] = val
         else:
             final_input[col] = feature_means[col]
 
-    input_array = np.array([list(final_input.values())])
-    input_scaled = scaler.transform(input_array)
+    # Use a DataFrame to maintain feature names and avoid warnings
+    import pandas as pd
+    input_df = pd.DataFrame([final_input], columns=feature_columns)
+    input_scaled = scaler.transform(input_df)
 
     ann_prob = model.predict_proba(input_scaled)[0][1]
 
@@ -309,7 +312,8 @@ def predict(student: StudentInput):
     major_factors = []
 
     for key in final_input:
-        if abs(final_input[key] - feature_means[key]) > feature_means[key] * 0.5:
+        mean_val = feature_means.get(key, 0)
+        if mean_val != 0 and abs(final_input[key] - mean_val) > mean_val * 0.5:
             major_factors.append(key)
 
     major_factors = major_factors[:5]
